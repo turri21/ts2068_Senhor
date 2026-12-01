@@ -1,4 +1,6 @@
-# TS2068 by Kyp - WIP - (not working)
+# TS2068 by Kyp
+Port to Senhor FPGA.
+
 # Template core for MiSTer
 
 ## General description
