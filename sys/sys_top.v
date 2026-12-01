@@ -25,24 +25,20 @@ module sys_top
 	input         FPGA_CLK1_50,
 	input         FPGA_CLK2_50,
 	input         FPGA_CLK3_50,
-
 	//////////// HDMI //////////
 	output        HDMI_I2C_SCL,
 	inout         HDMI_I2C_SDA,
-
 	output        HDMI_MCLK,
 	output        HDMI_SCLK,
 	output        HDMI_LRCLK,
 	output        HDMI_I2S,
-
 	output        HDMI_TX_CLK,
 	output        HDMI_TX_DE,
 	output [23:0] HDMI_TX_D,
 	output        HDMI_TX_HS,
 	output        HDMI_TX_VS,
-	
-	input         HDMI_TX_INT,
 
+	input         HDMI_TX_INT,
 	//////////// SDR ///////////
 	output [12:0] SDRAM_A,
 	inout  [15:0] SDRAM_DQ,
@@ -55,7 +51,6 @@ module sys_top
 	output  [1:0] SDRAM_BA,
 	output        SDRAM_CLK,
 //	output        SDRAM_CKE,
-
 `ifdef DUAL_SDRAM
 	////////// SDR #2 //////////
 //	output [12:0] SDRAM2_A,
@@ -66,7 +61,6 @@ module sys_top
 //	output        SDRAM2_nCS,
 //	output  [1:0] SDRAM2_BA,
 //	output        SDRAM2_CLK,
-
 `else
 	//////////// VGA ///////////
 //	output  [5:0] VGA_R,
@@ -75,17 +69,14 @@ module sys_top
 //	inout         VGA_HS,  // VGA_HS is secondary SD card detect when VGA_EN = 1 (inactive)
 //	output		  VGA_VS,
 //	input         VGA_EN,  // active low
-
 	/////////// AUDIO //////////
 //	output		  AUDIO_L,
 //	output		  AUDIO_R,
 //	output		  AUDIO_SPDIF,
-
 	//////////// SDIO ///////////
 //	inout   [3:0] SDIO_DAT,
 //	inout         SDIO_CMD,
 //	output        SDIO_CLK,
-
 	//////////// I/O ///////////
 //	output        LED_USER,
 //	output        LED_HDD,
@@ -94,7 +85,6 @@ module sys_top
 //	input         BTN_OSD,
 //	input         BTN_RESET,
 `endif
-
 	////////// I/O ALT /////////
 //	output        SD_SPI_CS,
 //	input         SD_SPI_MISO,
@@ -104,22 +94,17 @@ module sys_top
 //	inout         SDCD_SPDIF,
 //	output        IO_SCL,
 //	inout         IO_SDA,
-
 	////////// ADC //////////////
 //	output        ADC_SCK,
 //	input         ADC_SDO,
 //	output        ADC_SDI,
 //	output        ADC_CONVST,
-
 	////////// MB KEY ///////////
 	input   [1:0] KEY,
-
 	////////// MB SWITCH ////////
 	input   [3:0] SW,
-
 	////////// MB LED ///////////
 	output  [7:0] LED
-
 	///////// USER IO ///////////
 //	inout   [6:0] USER_IO
 );
@@ -132,34 +117,53 @@ wire [5:0] VGA_B;
 wire VGA_HS;
 wire VGA_VS;
 wire VGA_EN = 1'b1;
-
 wire [3:0] SDIO_DAT;
 wire SDIO_CMD = 1'b1;
 wire [6:0] USER_IO;
 wire SD_SPI_MISO = 1'b1;
-
 wire BTN_RESET = 1'b1, BTN_OSD = 1'b1, BTN_USER = 1'b1;
+
+wire SD_SPI_CS = 1'b1;
+wire SD_SPI_CLK = 1'b1;
+wire SD_SPI_MOSI = 1'b1;
+wire SDIO_CLK = 1'b1;
+wire IO_SCL;
+wire IO_SDA;
+wire LED_POWER = 1'b1;
+wire LED_HDD = 1'b1;
+wire LED_USER = 1'b1;
+wire SDCD_SPDIF;
+wire AUDIO_SPDIF = 1'b1;
+wire AUDIO_R = 1'b1;
+wire AUDIO_L = 1'b1;
+wire ADC_SCK = 1'b1;
+wire ADC_SDO = 1'b1;
+wire ADC_SDI = 1'b1;
+wire ADC_CONVST = 1'b1;
+wire SDRAM_DQML;
+wire SDRAM_DQMH;
+wire SDRAM_CKE;
 
 /////////////////////////////////////////////////////////////////////////
 
 //////////////////////  Secondary SD  ///////////////////////////////////
 wire SD_CS, SD_CLK, SD_MOSI, SD_MISO, SD_CD;
 
-`ifndef MISTER_DUAL_SDRAM
-	wire   sd_cd       = SDCD_SPDIF & ~SW[2]; // SW[2]=ON workaround for faulty boards without SD card detect pin.
-	assign SD_CD       = mcp_en ? mcp_sdcd : sd_cd;
-	assign SD_MISO     = SD_CD | (mcp_en ? SD_SPI_MISO : (VGA_EN | SDIO_DAT[0]));
-	assign SD_SPI_CS   = mcp_en ?  (mcp_sdcd  ? 1'bZ : SD_CS) : (sog & ~cs1 & ~VGA_EN) ? 1'b1 : 1'bZ;
-	assign SD_SPI_CLK  = (~mcp_en | mcp_sdcd) ? 1'bZ : SD_CLK;
-	assign SD_SPI_MOSI = (~mcp_en | mcp_sdcd) ? 1'bZ : SD_MOSI;
-	assign {SDIO_CLK,SDIO_CMD,SDIO_DAT} = av_dis ? 6'bZZZZZZ : (mcp_en | sd_cd) ? {vga_g,vga_r,vga_b} : {SD_CLK,SD_MOSI,SD_CS,3'bZZZ};
-`else
-	assign SD_CD       = mcp_sdcd;
-	assign SD_MISO     = mcp_sdcd | SD_SPI_MISO;
-	assign SD_SPI_CS   = mcp_sdcd ? 1'bZ : SD_CS;
-	assign SD_SPI_CLK  = mcp_sdcd ? 1'bZ : SD_CLK;
-	assign SD_SPI_MOSI = mcp_sdcd ? 1'bZ : SD_MOSI;
-`endif
+//`ifndef MISTER_DUAL_SDRAM
+//	wire   sd_cd       = SDCD_SPDIF & ~SW[2]; // SW[2]=ON workaround for faulty boards without SD card detect pin.
+//	assign SD_CD       = mcp_en ? mcp_sdcd : sd_cd;
+//	assign SD_MISO     = SD_CD | (mcp_en ? SD_SPI_MISO : (VGA_EN | SDIO_DAT[0]));
+//	assign SD_SPI_CS   = mcp_en ?  (mcp_sdcd  ? 1'bZ : SD_CS) : (sog & ~cs1 & ~VGA_EN) ? 1'b1 : 1'bZ;
+//	assign SD_SPI_CLK  = (~mcp_en | mcp_sdcd) ? 1'bZ : SD_CLK;
+//	assign SD_SPI_MOSI = (~mcp_en | mcp_sdcd) ? 1'bZ : SD_MOSI;
+//	assign {SDIO_CLK,SDIO_CMD,SDIO_DAT} = av_dis ? 6'bZZZZZZ : (mcp_en | sd_cd) ? {vga_g,vga_r,vga_b} : {SD_CLK,SD_MOSI,SD_CS,3'bZZZ};
+//`else
+//	assign SD_CD       = mcp_sdcd;
+//	assign SD_MISO     = mcp_sdcd | SD_SPI_MISO;
+//	assign SD_SPI_CS   = mcp_sdcd ? 1'bZ : SD_CS;
+//	assign SD_SPI_CLK  = mcp_sdcd ? 1'bZ : SD_CLK;
+//	assign SD_SPI_MOSI = mcp_sdcd ? 1'bZ : SD_MOSI;
+//`endif
 
 //////////////////////  LEDs/Buttons  ///////////////////////////////////
 
@@ -249,7 +253,7 @@ end
 
 // gp_in[31] = 0 - quick flag that FPGA is initialized (HPS reads 1 when FPGA is not in user mode)
 //                 used to avoid lockups while JTAG loading
-wire [31:0] gp_in = {1'b0, btn_user | btn[1], btn_osd | btn[0], io_dig, 8'd0, io_ver, io_ack, io_wide, io_dout | io_dout_sys};
+wire [31:0] gp_in = {1'b0, btn_user | btn[1], btn_osd | btn[0], io_dig, 7'd0, ~HDMI_TX_INT, io_ver, io_ack, io_wide, io_dout | io_dout_sys};
 wire [31:0] gp_out;
 
 wire  [1:0] io_ver = 1; // 0 - obsolete. 1 - optimized HPS I/O. 2,3 - reserved for future.
@@ -334,6 +338,7 @@ reg [31:0] cfg_custom_p2;
 
 reg  [4:0] vol_att;
 initial vol_att = 5'b11111;
+reg  [1:0] vol_boost = 0;
 
 reg  [11:0] coef_addr;
 reg  [9:0] coef_data;
@@ -375,8 +380,10 @@ always@(posedge clk_sys) begin
 	reg        vs_d0,vs_d1,vs_d2;
 	reg  [4:0] acx_att;
 	reg  [7:0] fb_crc;
+	reg  [1:0] sl_r;
 
 	coef_wr <= 0;
+	sl_r <= FB_EN ? 2'b00 : scanlines;
 
 `ifndef MISTER_DEBUG_NOHDMI
 	shadowmask_wr <= 0;
@@ -408,11 +415,21 @@ always@(posedge clk_sys) begin
 				acy1 <=  24'd6143386;
 				acy2 <= -24'd2023767;
 				areset <= 1;
+				io_dout_sys <= 'b11;
 			end
 			if(io_din[7:0] == 'h20) io_dout_sys <= 'b11;
+`ifdef MISTER_DISABLE_ADAPTIVE
+			if(io_din[7:0] == 'h2B) io_dout_sys <= {fb_en, sl_r, 4'b0110};
+`else
+			if(io_din[7:0] == 'h2B) io_dout_sys <= {fb_en, sl_r, 4'b0111};
+`endif
+			if(io_din[7:0] == 'h2F) io_dout_sys <= 1;
+			if(io_din[7:0] == 'h3E) io_dout_sys <= 1;
 `ifndef MISTER_DEBUG_NOHDMI
 			if(io_din[7:0] == 'h40) io_dout_sys <= fb_crc;
 `endif
+			if(io_din[7:0] == 'h42) io_dout_sys <= {1'b1, frame_cnt};
+			if(io_din[7:0] == 'h44) io_dout_sys <= 1;
 		end
 		else begin
 			cnt <= cnt + 1'd1;
@@ -479,7 +496,7 @@ always@(posedge clk_sys) begin
 			if(cmd == 'h38) vs_line <= io_din[11:0];
 			if(cmd == 'h39) begin
 				case(cnt[3:0])
-					 0: acx_att          <= io_din[4:0];
+					 0: {vol_boost,acx_att} <= io_din[6:0];
 					 1: aflt_rate[15:0]  <= io_din;
 					 2: aflt_rate[31:16] <= io_din;
 					 3: acx[15:0]        <= io_din;
@@ -530,7 +547,9 @@ always@(posedge clk_sys) begin
 					1: PhaseInc[15:0]         <= io_din;
 					2: PhaseInc[31:16]        <= io_din;
 					3: PhaseInc[39:32]        <= io_din[7:0];
+`ifndef MISTER_DUAL_SDRAM
 					6: subcarrier             <= io_din[0];
+`endif
 				endcase
 			end
 		end
@@ -549,6 +568,15 @@ always@(posedge clk_sys) begin
 
 	vs_d2 <= vs_d1;
 	if(~vs_d2 & vs_d1) vs_wait <= 0;
+end
+
+reg [7:0] frame_cnt;
+always @(posedge clk_sys) begin
+	reg vs_r, vs_old;
+	
+	vs_r <= vs_fix;
+	if(vs_r == vs_fix) vs_old <= vs_r;
+	if(~vs_old & vs_r) frame_cnt <= frame_cnt + 1'd1;
 end
 
 cyclonev_hps_interface_peripheral_uart uart
@@ -727,6 +755,9 @@ wire         bob_deint;
 		.DOWNSCALE_NN("true"),
 	`endif
 		.FRAC(8),
+`ifdef MENU_CORE
+		.N_BURST(2048),
+`endif
 		.N_DW(128),
 		.N_AW(28)
 	)
@@ -1415,38 +1446,39 @@ osd vga_osd
 wire vga_cs_osd;
 csync csync_vga(clk_vid, vga_hs_osd, vga_vs_osd, vga_cs_osd);
 
+`ifndef MISTER_DISABLE_YC
+	reg         pal_en;
+	reg         yc_en;
+	reg         cvbs;
+	reg  [16:0] ColorBurst_Range;
+	wire [23:0] yc_o;
+	wire        yc_hs, yc_vs, yc_cs, yc_de;
+
+	yc_out yc_out
+	(
+		.clk(clk_vid),
+		.PAL_EN(pal_en),
+		.CVBS(cvbs),
+		.PHASE_INC(PhaseInc),
+		.COLORBURST_RANGE(ColorBurst_Range),
+		.hsync(vga_hs_osd),
+		.vsync(vga_vs_osd),
+		.csync(vga_cs_osd),
+		.de(vga_de_osd),
+		.dout(yc_o),
+		.din(vga_data_osd),
+		.hsync_o(yc_hs),
+		.vsync_o(yc_vs),
+		.csync_o(yc_cs),
+		.de_o(yc_de)
+	);
+`endif
+
+reg  [39:0] PhaseInc;
+
 `ifndef MISTER_DUAL_SDRAM
-	`ifndef MISTER_DISABLE_YC
-		reg         pal_en;
-		reg         yc_en;
-		reg         cvbs;
-		reg  [16:0] ColorBurst_Range;
-		wire [23:0] yc_o;
-		wire        yc_hs, yc_vs, yc_cs, yc_de;
-
-		yc_out yc_out
-		(
-			.clk(clk_vid),
-			.PAL_EN(pal_en),
-			.CVBS(cvbs),
-			.PHASE_INC(PhaseInc),
-			.COLORBURST_RANGE(ColorBurst_Range),
-			.hsync(vga_hs_osd),
-			.vsync(vga_vs_osd),
-			.csync(vga_cs_osd),
-			.de(vga_de_osd),
-			.dout(yc_o),
-			.din(vga_data_osd),
-			.hsync_o(yc_hs),
-			.vsync_o(yc_vs),
-			.csync_o(yc_cs),
-			.de_o(yc_de)
-		);
-	`endif
-
 	// Subcarrier generation for external encoders (independent of YC module)
 	reg         subcarrier;
-	reg  [39:0] PhaseInc;
 
 	reg  [39:0] sub_accum;
 	always @(posedge clk_vid) sub_accum <= sub_accum + PhaseInc;
@@ -1556,7 +1588,14 @@ assign SDCD_SPDIF = (mcp_en & ~spdif) ? 1'b0 : 1'bZ;
 	assign AUDIO_L     = av_dis ? 1'bZ : (SW[0] | mcp_en) ? HDMI_SCLK  : analog_l;
 `endif
 
-assign HDMI_MCLK = clk_audio;
+// Senhorize v1.2: gate MCLK on a startup counter so the ADV7513
+// sees a clean clock absence until the audio PLL has settled.
+// Counter bit 16 goes high ~1.3 ms after power-on at 50 MHz.
+reg [16:0] audio_pll_lock_cnt = 0;
+wire audio_pll_locked = audio_pll_lock_cnt[16];
+always @(posedge FPGA_CLK3_50)
+	if (!audio_pll_lock_cnt[16]) audio_pll_lock_cnt <= audio_pll_lock_cnt + 1'd1;
+
 wire clk_audio;
 
 pll_audio pll_audio
@@ -1565,6 +1604,7 @@ pll_audio pll_audio
 	.rst(0),
 	.outclk_0(clk_audio)
 );
+assign HDMI_MCLK = audio_pll_locked ? clk_audio : 1'b0;
 
 wire spdif;
 audio_out audio_out
@@ -1573,6 +1613,7 @@ audio_out audio_out
 	.clk(clk_audio),
 
 	.att(vol_att),
+	.boost(vol_boost),
 	.mix(audio_mix),
 	.sample_rate(audio_96k),
 
@@ -1742,15 +1783,11 @@ wire [13:0] fb_stride;
 	assign fb_stride = 0;
 `endif
 
-reg  [1:0] sl_r;
-wire [1:0] sl = sl_r;
-always @(posedge clk_sys) sl_r <= FB_EN ? 2'b00 : scanlines;
-
 emu emu
 (
 	.CLK_50M(FPGA_CLK2_50),
 	.RESET(reset),
-	.HPS_BUS({fb_en, sl, f1, HDMI_TX_VS, 
+	.HPS_BUS({f1, HDMI_TX_VS, 
 				 clk_100m, clk_ihdmi,
 				 ce_hpix, hde_emu, hhs_fix, hvs_fix, 
 				 io_wait, clk_sys, io_fpga, io_uio, io_strobe, io_wide, io_din, io_dout}),
